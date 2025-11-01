@@ -1,0 +1,4 @@
+name: OneWayClan
+version: '1.0.0'
+main: net.onewaycraft.oneWayClan.OneWayClan
+api-version: '1.21'
