@@ -1,0 +1,280 @@
+# ================================
+# OneWayClan - Mensagens (pt-BR)
+# Formato: MiniMessage
+# Estrutura NESTED para getKeys(true)
+# ================================
+
+# Prefixo global usado em todas as mensagens
+prefix: "<gray>[<gradient:gold:yellow>OneWayClan</gradient>]</gray> "
+
+# ================================
+# Chat format (top-level flat key)
+# ================================
+chat-format: "<gray>[<gold>{tag}</gold>]</gray> <white>{player}</white>: <gray>{message}</gray>"
+
+# ================================
+# Raid (top-level flat keys)
+# ================================
+raid-success: "{prefix}<green>Raid bem-sucedida! A base do clan <gold>{clan}</gold> foi invadida!"
+base-raided: "{prefix}<dark_red><bold>ALERTA!</bold> Sua base foi invadida por <gold>{player}</gold>! A bandeira foi destruida!"
+
+# ================================
+# Comandos gerais
+# ================================
+command:
+  unknown-subcommand: "{prefix}<red>Subcomando desconhecido: <gold>{subcommand}</gold>. Use <gold>/cla ajuda</gold> para ver os comandos."
+  not-in-clan: "{prefix}<red>Voce nao faz parte de nenhum clan."
+  no-permission: "{prefix}<red>Voce nao tem permissao para isso."
+
+# ================================
+# Ajuda
+# ================================
+help:
+  header: "<st><gray>                                                          </gray></st>\n<gray>         <gradient:gold:yellow><bold>OneWayClan - Comandos</bold></gradient></gray>"
+  criar: "<gold>/cla criar <tag></gold> <gray>- Cria um novo clan</gray>"
+  destruir: "<gold>/cla destruir</gold> <gray>- Desfaz o clan (lider)</gray>"
+  convidar: "<gold>/cla convidar <jogador></gold> <gray>- Convida um jogador</gray>"
+  aceitar: "<gold>/cla aceitar</gold> <gray>- Aceita um convite pendente</gray>"
+  recusar: "<gold>/cla recusar</gold> <gray>- Recusa um convite pendente</gray>"
+  expulsar: "<gold>/cla expulsar <jogador></gold> <gray>- Expulsa um membro</gray>"
+  sair: "<gold>/cla sair</gold> <gray>- Sai do clan</gray>"
+  promover: "<gold>/cla promover <jogador></gold> <gray>- Promove um membro</gray>"
+  rebaixar: "<gold>/cla rebaixar <jogador></gold> <gray>- Rebaixa um membro</gray>"
+  base: "<gold>/cla base [definir]</gold> <gray>- Teletransporta/define a base</gray>"
+  chat: "<gold>/cla chat</gold> <gray>- Alterna o chat do clan</gray>"
+  alianca: "<gold>/cla alianca <tag></gold> <gray>- Gerencia aliancas</gray>"
+  pvp: "<gold>/cla pvp</gold> <gray>- Alterna o PvP amigavel</gray>"
+  info: "<gold>/cla info [tag]</gold> <gray>- Mostra informacoes do clan</gray>"
+  lista: "<gold>/cla lista</gold> <gray>- Lista todos os clans</gray>"
+  bandeira: "<gold>/bandeira</gold> <gray>- Define a bandeira do clan</gray>"
+  cc: "<gold>/cc <mensagem></gold> <gray>- Envia uma mensagem rapida no chat do clan</gray>"
+  footer: "<st><gray>                                                          </gray></st>"
+
+# ================================
+# Clan
+# ================================
+clan:
+  # Geral
+  already-in-clan: "{prefix}<red>Voce ja faz parte de um clan."
+  not-in-clan: "{prefix}<red>Voce nao faz parte de nenhum clan."
+  no-permission: "{prefix}<red>Voce nao tem permissao para isso."
+  created: "{prefix}<green>Clan <gold>{tag}</gold> criado com sucesso!"
+  disbanded: "{prefix}<red>O clan <gold>{tag}</gold> foi desfeito."
+  disband-success: "{prefix}<green>Voce desfez o clan <gold>{tag}</gold> com sucesso."
+  full: "{prefix}<red>O clan esta cheio!"
+  player-not-online: "{prefix}<red>O jogador <gold>{name}</gold> nao esta online."
+  target-already-in-clan: "{prefix}<red><gold>{name}</gold> ja faz parte de um clan."
+  member-not-found: "{prefix}<red>Membro <gold>{name}</gold> nao encontrado no clan."
+  member-joined: "{prefix}<green><gold>{name}</gold> entrou no clan!"
+  member-left: "{prefix}<yellow><gold>{name}</gold> saiu do clan."
+  clan-no-longer-exists: "{prefix}<red>O clan nao existe mais."
+  leader-must-transfer: "{prefix}<red>O lider precisa transferir a lideranca antes de sair. Promova outro membro para lider."
+  blocked-tag: "{prefix}<red>Essa tag nao e permitida."
+  invalid-tag: "{prefix}<red>A tag deve ter entre <gold>{min}</gold> e <gold>{max}</gold> caracteres."
+  tag-already-exists: "{prefix}<red>A tag <gold>{tag}</gold> ja esta em uso."
+
+  # Criacao
+  create:
+    usage: "{prefix}<red>Uso: <gold>/cla criar <tag></gold>"
+    invalid-tag: "{prefix}<red>A tag deve ter entre <gold>{min}</gold> e <gold>{max}</gold> caracteres e conter apenas letras e numeros."
+    blocked-tag: "{prefix}<red>Essa tag nao e permitida."
+    tag-taken: "{prefix}<red>A tag <gold>{tag}</gold> ja esta em uso."
+    success: "{prefix}<green>Clan <gold>{tag}</gold> criado com sucesso!"
+
+  # Desfazer
+  disband:
+    broadcast: "{prefix}<red>O clan <gold>{tag}</gold> foi desfeito pelo lider."
+
+  # Expulsar
+  kick:
+    usage: "{prefix}<red>Uso: <gold>/cla expulsar <jogador></gold>"
+    not-a-member: "{prefix}<red><gold>{player}</gold> nao e membro do clan."
+    cannot-kick-self: "{prefix}<red>Voce nao pode expulsar a si mesmo."
+    insufficient-rank: "{prefix}<red>Voce nao pode expulsar alguem com cargo igual ou superior ao seu."
+    success: "{prefix}<green>Voce expulsou <gold>{player}</gold> do clan."
+    broadcast: "{prefix}<red><gold>{player}</gold> foi expulso do clan."
+    kicked: "{prefix}<red>Voce foi expulso do clan <gold>{tag}</gold>."
+  kick-success: "{prefix}<green>Voce expulsou <gold>{name}</gold> do clan."
+  kicked: "{prefix}<red>Voce foi expulso do clan <gold>{tag}</gold>."
+
+  # Promover
+  promote:
+    usage: "{prefix}<red>Uso: <gold>/cla promover <jogador></gold>"
+    not-a-member: "{prefix}<red><gold>{player}</gold> nao e membro do clan."
+    cannot-promote-self: "{prefix}<red>Voce nao pode promover a si mesmo."
+    insufficient-rank: "{prefix}<red>Voce nao pode promover alguem para um cargo igual ou superior ao seu."
+    max-rank: "{prefix}<red>Esse membro ja esta no cargo maximo que voce pode promover."
+    leadership-confirm: "{prefix}<yellow><bold>ATENCAO!</bold> Voce esta prestes a transferir a lideranca do clan para <gold>{player}</gold>. Voce sera rebaixado para Sublider. <click:run_command:'/cla promover {player}'><red><bold>[CONFIRMAR - execute o comando novamente]</bold></red></click>"
+    leadership-transferred: "{prefix}<gold><bold>Lideranca transferida!</bold> <green>{player}</green> agora e o novo lider do clan!"
+    success: "{prefix}<green>Voce promoveu <gold>{player}</gold> para <gold>{role}</gold>."
+  promote-success: "{prefix}<green>Voce promoveu <gold>{name}</gold> para <gold>{role}</gold>."
+  promoted: "{prefix}<green>Voce foi promovido para <gold>{role}</gold>!"
+  cannot-promote-further: "{prefix}<red>Voce nao pode promover <gold>{name}</gold> alem do seu cargo."
+
+  # Rebaixar
+  demote:
+    usage: "{prefix}<red>Uso: <gold>/cla rebaixar <jogador></gold>"
+    not-a-member: "{prefix}<red><gold>{player}</gold> nao e membro do clan."
+    cannot-demote-self: "{prefix}<red>Voce nao pode rebaixar a si mesmo."
+    insufficient-rank: "{prefix}<red>Voce nao pode rebaixar alguem com cargo igual ou superior ao seu."
+    min-rank: "{prefix}<red>Esse membro ja esta no cargo mais baixo."
+    success: "{prefix}<green>Voce rebaixou <gold>{player}</gold> para <gold>{role}</gold>."
+  demote-success: "{prefix}<red>Voce rebaixou <gold>{name}</gold> para <gold>{role}</gold>."
+  demoted: "{prefix}<red>Voce foi rebaixado para <gold>{role}</gold>."
+  cannot-demote-further: "{prefix}<red><gold>{name}</gold> ja esta no cargo mais baixo."
+  cannot-demote-leader: "{prefix}<red>Voce nao pode rebaixar o lider do clan."
+
+  # Sair
+  leave:
+    leader-cannot-leave: "{prefix}<red>O lider nao pode sair do clan. Transfira a lideranca primeiro ou destrua o clan."
+    success: "{prefix}<yellow>Voce saiu do clan <gold>{tag}</gold>."
+    broadcast: "{prefix}<yellow><gold>{player}</gold> saiu do clan."
+  leave-success: "{prefix}<yellow>Voce saiu do clan <gold>{tag}</gold>."
+
+  # Convite (servico)
+  invite-sent: "{prefix}<green>Convite enviado para <gold>{name}</gold>."
+  invite-received: "{prefix}<gold>{name}</gold> convidou voce para o clan <gold>{tag}</gold>!"
+  invite-already-sent: "{prefix}<red>Ja foi enviado um convite para <gold>{name}</gold>."
+  invite-denied: "{prefix}<red>Voce recusou o convite do clan <gold>{tag}</gold>."
+  invite-was-denied: "{prefix}<red><gold>{name}</gold> recusou o convite para o clan."
+  invite-expired: "{prefix}<red>O convite expirou."
+  invite-actions: "<click:run_command:'/cla aceitar'><green><bold>[ACEITAR]</bold></green></click> <click:run_command:'/cla recusar'><red><bold>[RECUSAR]</bold></red></click>"
+  no-pending-invite: "{prefix}<red>Voce nao tem convite pendente."
+  join-success: "{prefix}<green>Voce entrou no clan <gold>{tag}</gold>!"
+
+  # Convite (comandos)
+  invite:
+    usage: "{prefix}<red>Uso: <gold>/cla convidar <jogador></gold>"
+    player-not-found: "{prefix}<red>Jogador <gold>{player}</gold> nao encontrado ou nao esta online."
+    cannot-invite-self: "{prefix}<red>Voce nao pode convidar a si mesmo."
+    already-in-clan: "{prefix}<red><gold>{player}</gold> ja faz parte de um clan."
+    already-invited: "{prefix}<red>Ja foi enviado um convite para <gold>{player}</gold>."
+    clan-full: "{prefix}<red>O clan esta cheio!"
+    sent: "{prefix}<green>Convite enviado para <gold>{player}</gold>. Tag do clan: <gold>{tag}</gold>."
+    received: "{prefix}<gold>{player}</gold> convidou voce para o clan <gold>{tag}</gold>! <click:run_command:'/cla aceitar'><green><bold>[ACEITAR]</bold></green></click> <click:run_command:'/cla recusar'><red><bold>[RECUSAR]</bold></red></click>"
+    no-pending: "{prefix}<red>Voce nao tem convite pendente."
+    accepted: "{prefix}<green>Voce aceitou o convite e entrou no clan <gold>{tag}</gold>!"
+    denied: "{prefix}<red>Voce recusou o convite do clan <gold>{tag}</gold>."
+    member-joined: "{prefix}<green><gold>{player}</gold> entrou no clan!"
+    clan-no-longer-exists: "{prefix}<red>O clan do convite nao existe mais."
+
+  # Base
+  base:
+    no-banner-at-location: "{prefix}<red>Nao ha uma bandeira de clan na sua localizacao. Posicione uma bandeira e fique proximo."
+    not-set: "{prefix}<red>O clan ainda nao possui uma base definida."
+    set-success: "{prefix}<green>Base do clan definida com sucesso!"
+    teleporting: "{prefix}<yellow>Teletransportando para a base em <gold>{seconds}</gold> segundos... Nao se mova!"
+    teleported: "{prefix}<green>Voce foi teletransportado para a base do clan!"
+    world-not-found: "{prefix}<red>O mundo da base nao foi encontrado."
+    teleport-cancelled: "{prefix}<red>Teleporte cancelado! Voce se moveu."
+    already-teleporting: "{prefix}<red>Voce ja esta sendo teletransportado. Aguarde!"
+
+  # Chat
+  chat:
+    enabled: "{prefix}<green>Chat do clan <bold>ativado</bold>. Suas mensagens agora vao apenas para o clan."
+    disabled: "{prefix}<yellow>Chat do clan <bold>desativado</bold>. Suas mensagens agora sao publicas."
+    add-usage: "{prefix}<red>Uso: <gold>/cla chat add <tag></gold>"
+    remove-usage: "{prefix}<red>Uso: <gold>/cla chat remove <tag></gold>"
+    ally-not-found: "{prefix}<red>Clan aliado <gold>{tag}</gold> nao encontrado."
+    not-allies: "{prefix}<red>Voce nao tem alianca com o clan <gold>{tag}</gold>."
+    already-chat-ally: "{prefix}<red>O clan <gold>{tag}</gold> ja esta no chat de aliados."
+    not-chat-ally: "{prefix}<red>O clan <gold>{tag}</gold> nao esta no chat de aliados."
+    ally-added: "{prefix}<green>Clan <gold>{tag}</gold> adicionado ao chat de aliados."
+    ally-removed: "{prefix}<yellow>Clan <gold>{tag}</gold> removido do chat de aliados."
+    cc-usage: "{prefix}<red>Uso: <gold>/cc <mensagem></gold> - Envia uma mensagem no chat do clan."
+    spy-format: "<dark_gray>[SPY] <gray>[<gold>{tag}</gold>]</gray> <white>{player}</white>: <gray>{message}</gray></dark_gray>"
+
+  # Alianca (comandos)
+  alliance:
+    usage: "{prefix}<red>Uso: <gold>/cla alianca <tag></gold> - Envia pedido de alianca."
+    clan-not-found: "{prefix}<red>Clan <gold>{tag}</gold> nao encontrado."
+    cannot-ally-self: "{prefix}<red>Voce nao pode fazer alianca com o proprio clan."
+    already-allies: "{prefix}<red>Voce ja tem alianca com o clan <gold>{tag}</gold>."
+    already-requested: "{prefix}<red>Ja foi enviado um pedido de alianca para <gold>{tag}</gold>."
+    request-sent: "{prefix}<green>Pedido de alianca enviado para o clan <gold>{tag}</gold>."
+    request-received: "{prefix}<gold>{tag}</gold> deseja formar uma alianca! <click:run_command:'/cla alianca aceitar'><green><bold>[ACEITAR]</bold></green></click> <click:run_command:'/cla alianca recusar'><red><bold>[RECUSAR]</bold></red></click>"
+    no-pending: "{prefix}<red>Nao ha pedido de alianca pendente."
+    clan-no-longer-exists: "{prefix}<red>O clan que enviou o pedido nao existe mais."
+    denied: "{prefix}<red>Voce recusou o pedido de alianca."
+    denied-notification: "{prefix}<red>O clan <gold>{tag}</gold> recusou o pedido de alianca."
+    formed: "{prefix}<green>Alianca formada com o clan <gold>{tag}</gold>!"
+    broken: "{prefix}<red>A alianca com o clan <gold>{tag}</gold> foi desfeita."
+    not-allies: "{prefix}<red>Voce nao tem alianca com o clan <gold>{tag}</gold>."
+    break-usage: "{prefix}<red>Uso: <gold>/cla alianca romper <tag></gold>"
+
+  # PvP
+  pvp:
+    enabled: "{prefix}<red>PvP amigavel do clan <bold>ativado</bold>. Membros podem se atacar."
+    disabled: "{prefix}<green>PvP amigavel do clan <bold>desativado</bold>. Membros nao podem se atacar."
+  pvp-toggled: "{prefix}<yellow>PvP amigavel do clan foi <gold>{status}</gold>."
+
+  # Informacoes
+  info:
+    header: "<st><gray>                                                          </gray></st>\n<gray>  Clan: <gold>{tag}</gold></gray>"
+    leader: "<gray>  Lider: <white>{leader}</white></gray>"
+    created: "<gray>  Criado em: <white>{date}</white></gray>"
+    members: "<gray>  Membros: <white>{count}/{max}</white></gray>"
+    stats: "<gray>  Abates: <green>{kills}</green> | Mortes: <red>{deaths}</red> | KDR: <yellow>{kdr}</yellow></gray>"
+    allies: "<gray>  Aliados: <blue>{allies}</blue></gray>"
+    pvp: "<gray>  PvP Amigavel: {status}</gray>"
+    base: "<gray>  Base: {base}</gray>"
+    bases-raided: "<gray>  Bases invadidas: <gold>{count}</gold></gray>"
+    kdr: "<gray>  KDR: <yellow>{kdr}</yellow></gray>"
+    kills: "<gray>  Abates: <green>{kills}</green></gray>"
+    deaths: "<gray>  Mortes: <red>{deaths}</red></gray>"
+    member-entry: "<gray>  - <white>{player}</white> <dark_gray>(<gold>{role}</gold>)</dark_gray></gray>"
+    member-list-header: "<gray>  Membros:</gray>"
+    not-found: "{prefix}<red>Clan <gold>{tag}</gold> nao encontrado."
+    usage: "{prefix}<red>Uso: <gold>/cla info [tag]</gold>"
+
+  # Lista
+  list:
+    header: "<st><gray>                                                          </gray></st>\n<gray>         <gradient:gold:yellow><bold>Lista de Clans</bold></gradient></gray>"
+    entry: "<gray>  <gold>{tag}</gold> - <white>{count}</white> membros - Lider: <white>{leader}</white></gray>"
+    empty: "{prefix}<yellow>Nenhum clan foi criado ainda."
+
+# ================================
+# Base (servico) - top-level
+# ================================
+base:
+  not-a-banner: "{prefix}<red>Nao ha uma bandeira valida na localizacao."
+  set-success: "{prefix}<green>Base definida com sucesso!"
+  not-set: "{prefix}<red>O clan nao possui uma base definida."
+  teleporting: "{prefix}<yellow>Teletransportando em <gold>{seconds}</gold> segundos... Nao se mova!"
+  world-not-loaded: "{prefix}<red>O mundo da base nao esta carregado."
+  cannot-break-own: "{prefix}<red>Voce nao pode quebrar a bandeira do seu proprio clan!"
+
+# ================================
+# Bandeira
+# ================================
+banner:
+  not-holding-banner: "{prefix}<red>Voce precisa segurar uma bandeira na mao!"
+  set-success: "{prefix}<green>Bandeira do clan definida com sucesso!"
+
+# ================================
+# Alianca (servico) - top-level
+# ================================
+alliance:
+  clan-not-found: "{prefix}<red>Clan <gold>{tag}</gold> nao encontrado."
+  cannot-ally-self: "{prefix}<red>Voce nao pode fazer alianca com o proprio clan."
+  already-allies: "{prefix}<red>Voce ja tem alianca com o clan <gold>{tag}</gold>."
+  request-already-pending: "{prefix}<red>Ja existe um pedido de alianca pendente."
+  request-received: "{prefix}<gold>{tag}</gold> deseja formar uma alianca com seu clan!"
+  request-sent: "{prefix}<green>Pedido de alianca enviado para o clan <gold>{tag}</gold>."
+  request-actions: "<click:run_command:'/cla alianca aceitar'><green><bold>[ACEITAR]</bold></green></click> <click:run_command:'/cla alianca recusar'><red><bold>[RECUSAR]</bold></red></click>"
+  no-pending-request: "{prefix}<red>Nao ha pedido de alianca pendente."
+  clan-no-longer-exists: "{prefix}<red>O clan que enviou o pedido nao existe mais."
+  formed: "{prefix}<green>Alianca formada com o clan <gold>{tag}</gold>!"
+  request-denied: "{prefix}<red>O clan <gold>{tag}</gold> recusou o pedido de alianca."
+  deny-success: "{prefix}<red>Voce recusou o pedido de alianca."
+  broken: "{prefix}<red>A alianca com o clan <gold>{tag}</gold> foi desfeita."
+  not-allies: "{prefix}<red>Voce nao tem alianca com o clan <gold>{tag}</gold>."
+
+# ================================
+# Integracoes
+# ================================
+integration:
+  chatcontrol:
+    enabled: "{prefix}<green>Integracao com ChatControl ativada."
+    disabled: "{prefix}<yellow>ChatControl nao encontrado. Integracao desativada."
+    party-registered: "{prefix}<green>Party <gold>{name}</gold> registrado no ChatControl."

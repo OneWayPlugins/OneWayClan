@@ -1,0 +1,102 @@
+# ================================
+# OneWayClan - Configuracao
+# ================================
+
+# Configuracoes do Clan
+clan:
+  tag:
+    min-length: 2
+    max-length: 5
+    # Regex patterns para bloquear tags (case insensitive)
+    blocked-patterns:
+      - ".*ADMIN.*"
+      - ".*MOD.*"
+      - ".*STAFF.*"
+      - ".*DONO.*"
+      - ".*HACK.*"
+      - ".*CHEAT.*"
+  max-members: 20
+  invite-expiration-seconds: 300
+  base-teleport-delay-ticks: 60
+
+# ================================
+# Permissoes por cargo
+# Cargos disponiveis: RECRUTA, MEMBRO, SUBLIDER, LIDER
+# Cada permissao define o cargo MINIMO necessario para executar a acao
+# ================================
+permissions:
+  invite: MEMBRO
+  kick: MEMBRO
+  promote: SUBLIDER
+  demote: SUBLIDER
+  set-base: LIDER
+  disband: LIDER
+  toggle-pvp: SUBLIDER
+  manage-alliance: SUBLIDER
+  manage-chat-allies: SUBLIDER
+
+# Configuracoes do Banco de Dados
+database:
+  # Tipo: H2 ou MYSQL
+  type: H2
+  # Configuracoes H2 (usado quando type = H2)
+  h2:
+    file: "onewayclan"
+  # Configuracoes MySQL (usado quando type = MYSQL)
+  mysql:
+    host: "localhost"
+    port: 3306
+    database: "onewayclan"
+    username: "root"
+    password: ""
+    # HikariCP pool settings
+    pool:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+
+# ================================
+# Som de Raid
+# Som tocado para membros do cla ao terem a base raidada
+# Use nomes de sons do Minecraft (ex: ENTITY_ENDER_DRAGON_GROWL, ENTITY_LIGHTNING_BOLT_THUNDER, ENTITY_WITHER_SPAWN)
+# Volume: 0.0 a 2.0 | Pitch: 0.5 a 2.0
+# Para desativar, coloque enabled: false
+# ================================
+raid-sound:
+  enabled: true
+  sound: ENTITY_ENDER_DRAGON_GROWL
+  volume: 1.0
+  pitch: 1.0
+
+# ================================
+# Integracoes com outros plugins
+# ================================
+integrations:
+  chatcontrol:
+    # Habilita a integracao com o ChatControl
+    enabled: true
+    # Registrar um canal de Party customizado para que apenas membros do mesmo clan
+    # vejam as mensagens no canal configurado no ChatControl
+    party:
+      enabled: true
+      # Nome do party registrado no ChatControl (use no settings.yml do ChatControl: Party: onewayclan-party)
+      name: "onewayclan-party"
+    # Escutar eventos de moderacao do ChatControl (mute, etc.)
+    moderation:
+      # Cancelar mute de jogadores no chat do clan (chat interno nao e afetado por mute global)
+      bypass-mute-on-clan-chat: false
+
+# ================================
+# Chat do Clan
+# ================================
+clan-chat:
+  # Logar mensagens do chat do clan no console do servidor
+  log-to-console: true
+  # Permissao para espionar o chat de todos os clans
+  # Jogadores com essa permissao verao todas as mensagens de todos os clans
+  spy-permission: "onewayclan.spy"
+
+# Auto-save intervalo em ticks (20 ticks = 1 segundo)
+auto-save-interval-ticks: 6000

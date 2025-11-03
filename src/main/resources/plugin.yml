@@ -1,4 +1,20 @@
 name: OneWayClan
-version: '1.0.0'
+version: '${version}'
 main: net.onewaycraft.oneWayClan.OneWayClan
 api-version: '1.21'
+folia-supported: true
+softdepend:
+  - PlaceholderAPI
+loadbefore:
+  - ChatControl
+commands:
+  cla:
+    description: Comando principal do sistema de clans
+    usage: /cla <subcomando>
+    aliases: [clan]
+  bandeira:
+    description: Define a bandeira personalizada do clan
+    usage: /bandeira
+  cc:
+    description: Envia uma mensagem rapida no chat do clan
+    usage: /cc <mensagem>
