@@ -19,7 +19,8 @@ public final class ChatControlHook {
 
     private ChatControlHook() {}
 
-    private static boolean registered = false;
+    private static volatile boolean registered = false;
+    private static volatile boolean moderationActive = false;
 
     /**
      * Stores the write channel name each player had when they activated clan chat.
@@ -92,8 +93,47 @@ public final class ChatControlHook {
             }
 
             Bukkit.getPluginManager().registerEvents(new ChatControlListener(plugin), plugin);
+            moderationActive = true;
             plugin.getLogger().info("ChatControl event listeners registered.");
         }, 1L);
+    }
+
+    /**
+     * True once ChatControl is confirmed enabled and its mute/rules can be applied to clan chat.
+     */
+    public static boolean isModerationActive() {
+        return moderationActive;
+    }
+
+    /**
+     * Applies ChatControl moderation to a clan chat message: mute (unless
+     * bypass-mute-on-clan-chat is on) and chat rules / anti-spam.
+     *
+     * @return the message to deliver (possibly rewritten by a ChatControl rule),
+     *         or null if it must not be delivered
+     */
+    public static String moderateClanMessage(OneWayClan plugin, Player player, String message) {
+        if (!moderationActive) {
+            return message;
+        }
+
+        try {
+            boolean muted = ChatControlModeration.isMuted(player);
+            if (muted) {
+                if (!plugin.getConfigManager().isChatControlBypassMuteOnClanChat()) {
+                    plugin.getMessageManager().send(player, "clan.chat.muted");
+                    return null;
+                }
+                // Muted but allowed in clan chat: skip ChatControl's own checks, which
+                // would block the message because of the mute.
+                return message;
+            }
+            return ChatControlModeration.filter(player, message);
+        } catch (Throwable t) {
+            // Never let an integration problem break clan chat
+            plugin.getLogger().fine("ChatControl moderation failed: " + t);
+            return message;
+        }
     }
 
     /**

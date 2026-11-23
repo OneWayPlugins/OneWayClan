@@ -2,7 +2,6 @@ package net.onewaycraft.oneWayClan.command;
 
 import net.onewaycraft.oneWayClan.OneWayClan;
 import net.onewaycraft.oneWayClan.command.sub.*;
-import net.onewaycraft.oneWayClan.model.Clan;
 import net.onewaycraft.oneWayClan.model.ClanMember;
 import net.onewaycraft.oneWayClan.model.ClanRole;
 import org.bukkit.command.Command;
@@ -15,7 +14,6 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 
 public class ClanCommandExecutor implements CommandExecutor {
@@ -73,33 +71,37 @@ public class ClanCommandExecutor implements CommandExecutor {
             return true;
         }
 
-        UUID playerUuid = player.getUniqueId();
-        boolean inClan = plugin.getPlayerIndex().isInClan(playerUuid);
+        String[] subArgs = Arrays.copyOfRange(args, 1, args.length);
 
-        if (subCommand.requiresClan() && !inClan) {
-            plugin.getMessageManager().send(player, "command.not-in-clan");
-            return true;
-        }
+        // Checks and execution run under the clan lock so that, on Folia, commands issued
+        // in parallel from different regions can't interleave (see OneWayClan#getClanLock).
+        synchronized (plugin.getClanLock()) {
+            UUID playerUuid = player.getUniqueId();
+            boolean inClan = plugin.getPlayerIndex().isInClan(playerUuid);
 
-        if (subCommand.requiresClan() && subCommand.getMinimumRole() != null) {
-            Optional<UUID> clanIdOpt = plugin.getPlayerIndex().getClanId(playerUuid);
-            if (clanIdOpt.isPresent()) {
-                Optional<Clan> clanOpt = plugin.getClanCache().get(clanIdOpt.get());
-                if (clanOpt.isPresent()) {
-                    Optional<ClanMember> memberOpt = clanOpt.get().getMemberByUuid(playerUuid);
-                    if (memberOpt.isPresent()) {
-                        ClanRole playerRole = memberOpt.get().getRole();
-                        if (!playerRole.isAtLeast(subCommand.getMinimumRole())) {
-                            plugin.getMessageManager().send(player, "command.no-permission");
-                            return true;
-                        }
-                    }
+            if (subCommand.requiresClan() && !inClan) {
+                plugin.getMessageManager().send(player, "command.not-in-clan");
+                return true;
+            }
+
+            ClanRole requiredRole = subCommand.getPermission() != null
+                    ? plugin.getConfigManager().getMinimumRole(subCommand.getPermission())
+                    : subCommand.getMinimumRole();
+
+            if (subCommand.requiresClan() && requiredRole != null) {
+                ClanRole playerRole = plugin.getPlayerIndex().getClanId(playerUuid)
+                        .flatMap(plugin.getClanCache()::get)
+                        .flatMap(clan -> clan.getMemberByUuid(playerUuid))
+                        .map(ClanMember::getRole)
+                        .orElse(null);
+                if (playerRole == null || !playerRole.isAtLeast(requiredRole)) {
+                    plugin.getMessageManager().send(player, "command.no-permission");
+                    return true;
                 }
             }
-        }
 
-        String[] subArgs = Arrays.copyOfRange(args, 1, args.length);
-        subCommand.execute(player, subArgs);
+            subCommand.execute(player, subArgs);
+        }
         return true;
     }
 

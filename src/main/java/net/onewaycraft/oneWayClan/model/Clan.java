@@ -13,14 +13,17 @@ public class Clan {
     private final String tag;
     private final long createdAt;
     private final Map<UUID, ClanMember> members;
-    private ClanBase base;
-    private ClanStats stats;
+    // Fields below are volatile because on Folia they are read and written
+    // from different region threads (commands, listeners) and the DB writer.
+    private volatile ClanBase base;
+    private volatile ClanStats stats;
     private final Set<UUID> allies;
     private final Set<UUID> chatAllies;
-    private boolean pvpEnabled;
-    private String bannerBaseColor;
-    private List<Map<String, String>> bannerPatterns;
+    private volatile boolean pvpEnabled;
+    private volatile String bannerBaseColor;
+    private volatile List<Map<String, String>> bannerPatterns;
     private volatile boolean dirty;
+    private volatile boolean deleted;
 
     public Clan(UUID id, String tag, long createdAt) {
         this(id, tag, createdAt, new ConcurrentHashMap<>(), null, new ClanStats(),
@@ -68,6 +71,11 @@ public class Clan {
     public void markDirty() { this.dirty = true; }
     public void cleanDirty() { this.dirty = false; }
     public boolean isDirty() { return dirty; }
+
+    // --- Deleted flag (set on disband so pending async saves don't re-insert the clan) ---
+
+    public void markDeleted() { this.deleted = true; }
+    public boolean isDeleted() { return deleted; }
 
     // --- Helper methods ---
 

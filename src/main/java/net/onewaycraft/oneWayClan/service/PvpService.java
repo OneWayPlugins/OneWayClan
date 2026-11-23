@@ -7,7 +7,6 @@ import net.onewaycraft.oneWayClan.model.ClanMember;
 import net.onewaycraft.oneWayClan.storage.ClanRepository;
 import net.onewaycraft.oneWayClan.storage.MessageManager;
 import net.onewaycraft.oneWayClan.util.PermissionUtil;
-import net.onewaycraft.oneWayClan.util.SchedulerUtil;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -101,7 +100,7 @@ public class PvpService {
         clan.setPvpEnabled(newState);
 
         clan.markDirty();
-        SchedulerUtil.runAsync(plugin, () -> clanRepository.saveClan(clan));
+        clanRepository.saveAsync(clan);
 
         String status = newState ? "ON" : "OFF";
         messageManager.broadcast(clan.getMembers().keySet(), "clan.pvp-toggled",

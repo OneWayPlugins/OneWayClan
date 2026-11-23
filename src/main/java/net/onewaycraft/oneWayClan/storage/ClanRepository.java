@@ -19,6 +19,10 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
 
 public class ClanRepository {
 
@@ -28,16 +32,74 @@ public class ClanRepository {
     private final JavaPlugin plugin;
     private final DatabaseManager databaseManager;
 
+    /**
+     * Every write goes through this single thread, so writes reach the database in the
+     * order they were requested. Without it a save queued just before a disband could
+     * commit after the delete and bring the clan back.
+     */
+    private final ExecutorService writer = Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "OneWayClan-DB-Writer");
+        thread.setDaemon(true);
+        return thread;
+    });
+
     public ClanRepository(JavaPlugin plugin, DatabaseManager databaseManager) {
         this.plugin = plugin;
         this.databaseManager = databaseManager;
     }
 
     // -------------------------------------------------------
+    // Async API (use this from commands and listeners)
+    // -------------------------------------------------------
+
+    /** Queues a save of the clan on the writer thread. */
+    public void saveAsync(Clan clan) {
+        submit(() -> saveClan(clan));
+    }
+
+    /** Queues the deletion of a clan on the writer thread. */
+    public void deleteAsync(UUID clanId) {
+        submit(() -> deleteClan(clanId));
+    }
+
+    /** Queues a save of every dirty clan on the writer thread. */
+    public void saveAllDirtyAsync(ClanCache clanCache) {
+        submit(() -> saveAllDirty(clanCache));
+    }
+
+    private void submit(Runnable task) {
+        try {
+            writer.execute(task);
+        } catch (RejectedExecutionException e) {
+            // Writer already shut down (plugin disabling): the final saveAll covers it.
+        }
+    }
+
+    /**
+     * Stops accepting new writes and waits for the queued ones to finish.
+     * Call from onDisable before the final synchronous save.
+     */
+    public void shutdownWriter() {
+        writer.shutdown();
+        try {
+            if (!writer.awaitTermination(30, TimeUnit.SECONDS)) {
+                plugin.getLogger().warning("Timed out waiting for pending database writes.");
+                writer.shutdownNow();
+            }
+        } catch (InterruptedException e) {
+            writer.shutdownNow();
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    // -------------------------------------------------------
     // Load all clans, members, allies and chat allies into caches
     // -------------------------------------------------------
 
-    public void loadAll(ClanCache clanCache, PlayerIndex playerIndex) {
+    /**
+     * @return true on success; false if the data could not be loaded
+     */
+    public boolean loadAll(ClanCache clanCache, PlayerIndex playerIndex) {
         clanCache.clear();
         playerIndex.clear();
 
@@ -46,9 +108,11 @@ public class ClanRepository {
             loadMembers(connection, clanCache, playerIndex);
             loadAllies(connection, clanCache);
             loadChatAllies(connection, clanCache);
+            return true;
         } catch (SQLException e) {
             plugin.getLogger().severe("Failed to load clans from database: " + e.getMessage());
             e.printStackTrace();
+            return false;
         }
     }
 
@@ -67,6 +131,7 @@ public class ClanRepository {
 
                 // Load base if world is set
                 String baseWorld = rs.getString("base_world");
+                ClanBase base = null;
                 if (baseWorld != null && !baseWorld.isEmpty()) {
                     double baseX = rs.getDouble("base_x");
                     double baseY = rs.getDouble("base_y");
@@ -74,15 +139,22 @@ public class ClanRepository {
                     float baseYaw = rs.getFloat("base_yaw");
                     float basePitch = rs.getFloat("base_pitch");
                     String bannerBaseColor = rs.getString("banner_base_color");
-                    String bannerPatternsJson = rs.getString("banner_patterns");
+                    List<Map<String, String>> bannerPatterns = parsePatterns(rs.getString("banner_patterns"));
 
-                    List<Map<String, String>> bannerPatterns = null;
-                    if (bannerPatternsJson != null && !bannerPatternsJson.isEmpty()) {
-                        bannerPatterns = GSON.fromJson(bannerPatternsJson, BANNER_PATTERN_TYPE);
-                    }
+                    base = new ClanBase(baseWorld, baseX, baseY, baseZ, baseYaw, basePitch,
+                            bannerBaseColor, bannerPatterns);
+                    clan.setBase(base);
+                }
 
-                    clan.setBase(new ClanBase(baseWorld, baseX, baseY, baseZ, baseYaw, basePitch,
-                            bannerBaseColor, bannerPatterns));
+                // Clan banner design (/bandeira). Older databases only had the copy
+                // stored with the base, so fall back to it when the new columns are empty.
+                String clanBannerColor = rs.getString("clan_banner_color");
+                if (clanBannerColor != null && !clanBannerColor.isEmpty()) {
+                    clan.setBannerBaseColor(clanBannerColor);
+                    clan.setBannerPatterns(parsePatterns(rs.getString("clan_banner_patterns")));
+                } else if (base != null && base.getBannerBaseColor() != null) {
+                    clan.setBannerBaseColor(base.getBannerBaseColor());
+                    clan.setBannerPatterns(base.getBannerPatterns());
                 }
 
                 // Load stats
@@ -94,6 +166,11 @@ public class ClanRepository {
                 clanCache.put(clan);
             }
         }
+    }
+
+    private static List<Map<String, String>> parsePatterns(String json) {
+        if (json == null || json.isEmpty()) return null;
+        return GSON.fromJson(json, BANNER_PATTERN_TYPE);
     }
 
     private void loadMembers(Connection connection, ClanCache clanCache, PlayerIndex playerIndex)
@@ -152,9 +229,18 @@ public class ClanRepository {
 
     // -------------------------------------------------------
     // Save a single clan (upsert approach: UPDATE then INSERT)
+    // Synchronous: call from the writer thread or from onDisable only.
     // -------------------------------------------------------
 
     public void saveClan(Clan clan) {
+        if (clan.isDeleted()) {
+            return; // disbanded: never re-insert it
+        }
+
+        // Clear the flag BEFORE reading the data: a change made while this save runs
+        // marks the clan dirty again and is picked up by the next save.
+        clan.cleanDirty();
+
         try (Connection connection = databaseManager.getConnection()) {
             connection.setAutoCommit(false);
             try {
@@ -163,7 +249,6 @@ public class ClanRepository {
                 saveAllies(connection, clan);
                 saveChatAllies(connection, clan);
                 connection.commit();
-                clan.cleanDirty();
             } catch (SQLException e) {
                 connection.rollback();
                 throw e;
@@ -171,6 +256,7 @@ public class ClanRepository {
                 connection.setAutoCommit(true);
             }
         } catch (SQLException e) {
+            clan.markDirty(); // retry on the next auto-save
             plugin.getLogger().severe("Failed to save clan " + clan.getTag() + ": " + e.getMessage());
             e.printStackTrace();
         }
@@ -182,13 +268,14 @@ public class ClanRepository {
                 UPDATE clans SET tag = ?, created_at = ?, pvp_enabled = ?,
                     base_world = ?, base_x = ?, base_y = ?, base_z = ?,
                     base_yaw = ?, base_pitch = ?, banner_base_color = ?, banner_patterns = ?,
+                    clan_banner_color = ?, clan_banner_patterns = ?,
                     kills = ?, deaths = ?, bases_raided = ?
                 WHERE id = ?""";
 
         int affected;
         try (PreparedStatement ps = connection.prepareStatement(updateSql)) {
-            setClanParameters(ps, clan, 1);
-            ps.setString(15, clan.getId().toString());
+            int next = setClanParameters(ps, clan, 1);
+            ps.setString(next, clan.getId().toString());
             affected = ps.executeUpdate();
         }
 
@@ -198,8 +285,9 @@ public class ClanRepository {
                     INSERT INTO clans (id, tag, created_at, pvp_enabled,
                         base_world, base_x, base_y, base_z,
                         base_yaw, base_pitch, banner_base_color, banner_patterns,
+                        clan_banner_color, clan_banner_patterns,
                         kills, deaths, bases_raided)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""";
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""";
 
             try (PreparedStatement ps = connection.prepareStatement(insertSql)) {
                 ps.setString(1, clan.getId().toString());
@@ -211,11 +299,13 @@ public class ClanRepository {
 
     /**
      * Sets clan data parameters on a PreparedStatement starting at the given offset.
-     * Fills 14 parameter slots: tag, created_at, pvp_enabled, base_world, base_x,
+     * Fills 16 parameter slots: tag, created_at, pvp_enabled, base_world, base_x,
      * base_y, base_z, base_yaw, base_pitch, banner_base_color, banner_patterns,
-     * kills, deaths, bases_raided.
+     * clan_banner_color, clan_banner_patterns, kills, deaths, bases_raided.
+     *
+     * @return the index of the next free parameter slot
      */
-    private void setClanParameters(PreparedStatement ps, Clan clan, int offset) throws SQLException {
+    private int setClanParameters(PreparedStatement ps, Clan clan, int offset) throws SQLException {
         ClanBase base = clan.getBase();
         ClanStats stats = clan.getStats();
         int i = offset;
@@ -245,9 +335,14 @@ public class ClanRepository {
             ps.setNull(i++, java.sql.Types.VARCHAR);
         }
 
+        List<Map<String, String>> clanPatterns = clan.getBannerPatterns();
+        ps.setString(i++, clan.getBannerBaseColor());
+        ps.setString(i++, clanPatterns != null ? GSON.toJson(clanPatterns) : null);
+
         ps.setInt(i++, stats.getKills());
         ps.setInt(i++, stats.getDeaths());
-        ps.setInt(i, stats.getBasesRaided());
+        ps.setInt(i++, stats.getBasesRaided());
+        return i;
     }
 
     private void saveMembers(Connection connection, Clan clan) throws SQLException {

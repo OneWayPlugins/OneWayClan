@@ -5,8 +5,8 @@ import net.onewaycraft.oneWayClan.command.SubCommand;
 import net.onewaycraft.oneWayClan.model.Clan;
 import net.onewaycraft.oneWayClan.model.ClanMember;
 import net.onewaycraft.oneWayClan.model.ClanRole;
+import net.onewaycraft.oneWayClan.storage.ConfigManager;
 import net.onewaycraft.oneWayClan.storage.MessageManager;
-import net.onewaycraft.oneWayClan.util.SchedulerUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
@@ -73,7 +73,7 @@ public class DemoteCommand implements SubCommand {
         targetMember.setRole(newRole);
         clan.markDirty();
 
-        SchedulerUtil.runAsync(plugin, () -> plugin.getClanRepository().saveClan(clan));
+        plugin.getClanRepository().saveAsync(clan);
 
         msg.broadcast(clan.getMembers().keySet(), "clan.demote.success",
                 "{player}", targetName, "{role}", newRole.getDisplayName());
@@ -106,6 +106,11 @@ public class DemoteCommand implements SubCommand {
     @Override
     public ClanRole getMinimumRole() {
         return ClanRole.SUBLIDER;
+    }
+
+    @Override
+    public ConfigManager.Permission getPermission() {
+        return ConfigManager.Permission.DEMOTE;
     }
 
     @Override

@@ -8,13 +8,9 @@ import net.onewaycraft.oneWayClan.model.ClanRole;
 import net.onewaycraft.oneWayClan.storage.MessageManager;
 import net.onewaycraft.oneWayClan.util.BannerSerializer;
 import net.onewaycraft.oneWayClan.util.SchedulerUtil;
-import org.bukkit.DyeColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
-import org.bukkit.block.Banner;
 import org.bukkit.block.Block;
-import org.bukkit.block.banner.Pattern;
-import org.bukkit.block.banner.PatternType;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -23,7 +19,6 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.BannerMeta;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -45,6 +40,13 @@ public class BannerCommandExecutor implements CommandExecutor {
             return true;
         }
 
+        synchronized (plugin.getClanLock()) {
+            setBanner(player);
+        }
+        return true;
+    }
+
+    private void setBanner(Player player) {
         MessageManager msg = plugin.getMessageManager();
         UUID playerUuid = player.getUniqueId();
 
@@ -52,13 +54,13 @@ public class BannerCommandExecutor implements CommandExecutor {
         Optional<UUID> clanIdOpt = plugin.getPlayerIndex().getClanId(playerUuid);
         if (clanIdOpt.isEmpty()) {
             msg.send(player, "command.not-in-clan");
-            return true;
+            return;
         }
 
         Optional<Clan> clanOpt = plugin.getClanCache().get(clanIdOpt.get());
         if (clanOpt.isEmpty()) {
             msg.send(player, "command.not-in-clan");
-            return true;
+            return;
         }
 
         Clan clan = clanOpt.get();
@@ -67,95 +69,54 @@ public class BannerCommandExecutor implements CommandExecutor {
         Optional<ClanMember> memberOpt = clan.getMemberByUuid(playerUuid);
         if (memberOpt.isEmpty() || !memberOpt.get().getRole().isAtLeast(ClanRole.SUBLIDER)) {
             msg.send(player, "command.no-permission");
-            return true;
+            return;
         }
 
         // Check player is holding a banner
         ItemStack heldItem = player.getInventory().getItemInMainHand();
-        if (!isBanner(heldItem)) {
+        if (!isBanner(heldItem) || !(heldItem.getItemMeta() instanceof BannerMeta bannerMeta)) {
             msg.send(player, "banner.not-holding-banner");
-            return true;
-        }
-
-        if (!(heldItem.getItemMeta() instanceof BannerMeta bannerMeta)) {
-            msg.send(player, "banner.not-holding-banner");
-            return true;
+            return;
         }
 
         // Get base color from the Material type (e.g., RED_BANNER -> RED)
         String baseColor = extractBaseColor(heldItem.getType());
+        List<Map<String, String>> patterns = BannerSerializer.serializePatterns(bannerMeta);
 
-        // Serialize the banner patterns
-        Map<String, Object> bannerData = BannerSerializer.serialize(bannerMeta);
-        @SuppressWarnings("unchecked")
-        List<Map<String, String>> patterns = (List<Map<String, String>>) bannerData.get("patterns");
-
-        // Store on the Clan object
+        // Store on the Clan object (persisted in its own columns)
         clan.setBannerBaseColor(baseColor);
         clan.setBannerPatterns(patterns);
+
+        // Keep the copy stored with the base in sync and update the physical banner
+        ClanBase base = clan.getBase();
+        if (base != null) {
+            clan.setBase(new ClanBase(base.getWorldName(), base.getX(), base.getY(), base.getZ(),
+                    base.getYaw(), base.getPitch(), baseColor, patterns));
+            updatePhysicalBanner(base, baseColor, patterns);
+        }
+
         clan.markDirty();
-
-        // Update the physical banner at the base location (if base is set)
-        updatePhysicalBanner(clan, baseColor, patterns);
-
-        // Save async
-        SchedulerUtil.runAsync(plugin, () -> plugin.getClanRepository().saveClan(clan));
+        plugin.getClanRepository().saveAsync(clan);
 
         msg.send(player, "banner.set-success");
-        return true;
     }
 
     /**
      * Updates the physical banner block at the clan's base location
      * to reflect the new banner design.
      */
-    @SuppressWarnings("deprecation")
-    private void updatePhysicalBanner(Clan clan, String baseColor, List<Map<String, String>> patterns) {
-        ClanBase base = clan.getBase();
-        if (base == null) return;
-
+    private void updatePhysicalBanner(ClanBase base, String baseColor, List<Map<String, String>> patterns) {
         Location baseLoc = base.toLocation(plugin.getServer());
-        if (baseLoc == null || baseLoc.getWorld() == null) return;
+        if (baseLoc == null) return;
 
-        // Run on the region thread for Folia safety
+        // The base can be in another region: run on its owning thread (Folia-safe)
         SchedulerUtil.runAtLocation(plugin, baseLoc, () -> {
             Block block = baseLoc.getBlock();
-            String blockName = block.getType().name();
-
-            // Only update if it's still a banner block
-            if (!blockName.endsWith("_BANNER")) return;
-
-            // Set the correct banner color Material
-            if (baseColor != null) {
-                try {
-                    Material bannerMaterial = Material.valueOf(baseColor + "_BANNER");
-                    block.setType(bannerMaterial);
-                } catch (IllegalArgumentException ignored) {
-                    block.setType(Material.WHITE_BANNER);
-                }
+            // Only update if it's still a standing banner
+            if (!BannerSerializer.isBanner(block.getType()) || block.getType().name().endsWith("_WALL_BANNER")) {
+                return;
             }
-
-            // Apply patterns
-            if (block.getState() instanceof Banner banner) {
-                if (baseColor != null) {
-                    try {
-                        banner.setBaseColor(DyeColor.valueOf(baseColor));
-                    } catch (IllegalArgumentException ignored) {}
-                }
-
-                if (patterns != null && !patterns.isEmpty()) {
-                    List<Pattern> bannerPatterns = new ArrayList<>();
-                    for (Map<String, String> patternData : patterns) {
-                        try {
-                            DyeColor color = DyeColor.valueOf(patternData.get("color"));
-                            PatternType type = PatternType.valueOf(patternData.get("pattern"));
-                            bannerPatterns.add(new Pattern(color, type));
-                        } catch (IllegalArgumentException ignored) {}
-                    }
-                    banner.setPatterns(bannerPatterns);
-                }
-                banner.update();
-            }
+            BannerSerializer.applyToBlock(block, baseColor, patterns);
         });
     }
 

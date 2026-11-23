@@ -5,8 +5,8 @@ import net.onewaycraft.oneWayClan.command.SubCommand;
 import net.onewaycraft.oneWayClan.model.Clan;
 import net.onewaycraft.oneWayClan.model.ClanMember;
 import net.onewaycraft.oneWayClan.model.ClanRole;
+import net.onewaycraft.oneWayClan.storage.ConfigManager;
 import net.onewaycraft.oneWayClan.storage.MessageManager;
-import net.onewaycraft.oneWayClan.util.SchedulerUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
@@ -93,7 +93,7 @@ public class PromoteCommand implements SubCommand {
             msg.broadcast(clan.getMembers().keySet(), "clan.promote.success",
                     "{player}", targetName, "{role}", newRole.getDisplayName());
             clan.markDirty();
-            SchedulerUtil.runAsync(plugin, () -> plugin.getClanRepository().saveClan(clan));
+            plugin.getClanRepository().saveAsync(clan);
         }
     }
 
@@ -112,7 +112,7 @@ public class PromoteCommand implements SubCommand {
             msg.broadcast(clan.getMembers().keySet(), "clan.promote.leadership-transferred",
                     "{player}", targetName);
             clan.markDirty();
-            SchedulerUtil.runAsync(plugin, () -> plugin.getClanRepository().saveClan(clan));
+            plugin.getClanRepository().saveAsync(clan);
         } else {
             // First attempt or different target or expired - ask for confirmation
             PENDING_TRANSFERS.put(playerUuid, new LeadershipConfirmation(targetUuid, System.currentTimeMillis()));
@@ -163,6 +163,11 @@ public class PromoteCommand implements SubCommand {
     @Override
     public ClanRole getMinimumRole() {
         return ClanRole.SUBLIDER;
+    }
+
+    @Override
+    public ConfigManager.Permission getPermission() {
+        return ConfigManager.Permission.PROMOTE;
     }
 
     @Override

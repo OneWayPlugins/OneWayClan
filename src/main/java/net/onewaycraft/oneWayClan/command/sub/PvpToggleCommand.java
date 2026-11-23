@@ -4,8 +4,8 @@ import net.onewaycraft.oneWayClan.OneWayClan;
 import net.onewaycraft.oneWayClan.command.SubCommand;
 import net.onewaycraft.oneWayClan.model.Clan;
 import net.onewaycraft.oneWayClan.model.ClanRole;
+import net.onewaycraft.oneWayClan.storage.ConfigManager;
 import net.onewaycraft.oneWayClan.storage.MessageManager;
-import net.onewaycraft.oneWayClan.util.SchedulerUtil;
 import org.bukkit.entity.Player;
 
 import java.util.Collections;
@@ -38,7 +38,7 @@ public class PvpToggleCommand implements SubCommand {
         clan.setPvpEnabled(newState);
         clan.markDirty();
 
-        SchedulerUtil.runAsync(plugin, () -> plugin.getClanRepository().saveClan(clan));
+        plugin.getClanRepository().saveAsync(clan);
 
         String stateKey = newState ? "clan.pvp.enabled" : "clan.pvp.disabled";
         msg.broadcast(clan.getMembers().keySet(), stateKey);
@@ -57,6 +57,11 @@ public class PvpToggleCommand implements SubCommand {
     @Override
     public ClanRole getMinimumRole() {
         return ClanRole.SUBLIDER;
+    }
+
+    @Override
+    public ConfigManager.Permission getPermission() {
+        return ConfigManager.Permission.TOGGLE_PVP;
     }
 
     @Override

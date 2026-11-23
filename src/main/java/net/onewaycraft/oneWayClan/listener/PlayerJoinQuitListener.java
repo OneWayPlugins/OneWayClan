@@ -1,10 +1,9 @@
 package net.onewaycraft.oneWayClan.listener;
 
 import net.onewaycraft.oneWayClan.OneWayClan;
-import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
-import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
 public class PlayerJoinQuitListener implements Listener {
@@ -15,17 +14,9 @@ public class PlayerJoinQuitListener implements Listener {
         this.plugin = plugin;
     }
 
-    @EventHandler
-    public void onPlayerJoin(PlayerJoinEvent event) {
-        // Cache is already loaded at startup.
-        // Future: could send pending notifications (alliance requests, etc.)
-    }
-
-    @EventHandler
+    @EventHandler(priority = EventPriority.MONITOR)
     public void onPlayerQuit(PlayerQuitEvent event) {
-        Player player = event.getPlayer();
-
-        // Clean up the clan chat toggle state for this player
-        plugin.getChatToggles().remove(player.getUniqueId());
+        // Clan chat toggle, ChatControl snapshot, pending teleport, pending leadership transfer
+        plugin.clearPlayerState(event.getPlayer().getUniqueId());
     }
 }

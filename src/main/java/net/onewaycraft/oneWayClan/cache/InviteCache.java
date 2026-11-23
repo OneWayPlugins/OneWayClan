@@ -47,6 +47,13 @@ public class InviteCache {
         return true;
     }
 
+    /**
+     * Removes every pending invite that points to the given clan (e.g. on disband).
+     */
+    public void removeInvitesForClan(UUID clanId) {
+        pendingInvites.entrySet().removeIf(entry -> entry.getValue().getClanId().equals(clanId));
+    }
+
     public void purgeExpired() {
         pendingInvites.entrySet().removeIf(entry -> isExpired(entry.getValue()));
     }

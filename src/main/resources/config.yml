@@ -6,6 +6,7 @@
 clan:
   tag:
     min-length: 2
+    # Maximo suportado pelo banco: 16
     max-length: 5
     # Regex patterns para bloquear tags (case insensitive)
     blocked-patterns:
@@ -83,9 +84,10 @@ integrations:
       enabled: true
       # Nome do party registrado no ChatControl (use no settings.yml do ChatControl: Party: onewayclan-party)
       name: "onewayclan-party"
-    # Escutar eventos de moderacao do ChatControl (mute, etc.)
+    # Moderacao do ChatControl aplicada ao chat do clan (mute, regras/filtros, anti-spam)
     moderation:
-      # Cancelar mute de jogadores no chat do clan (chat interno nao e afetado por mute global)
+      # true: jogadores mutados ainda podem falar no chat do clan (o mute continua valendo no chat publico)
+      # false: jogadores mutados tambem ficam mudos no chat do clan
       bypass-mute-on-clan-chat: false
 
 # ================================

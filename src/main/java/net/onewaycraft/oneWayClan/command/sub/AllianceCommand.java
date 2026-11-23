@@ -4,8 +4,8 @@ import net.onewaycraft.oneWayClan.OneWayClan;
 import net.onewaycraft.oneWayClan.command.SubCommand;
 import net.onewaycraft.oneWayClan.model.Clan;
 import net.onewaycraft.oneWayClan.model.ClanRole;
+import net.onewaycraft.oneWayClan.storage.ConfigManager;
 import net.onewaycraft.oneWayClan.storage.MessageManager;
-import net.onewaycraft.oneWayClan.util.SchedulerUtil;
 import org.bukkit.entity.Player;
 
 import java.util.ArrayList;
@@ -124,10 +124,8 @@ public class AllianceCommand implements SubCommand {
 
         PENDING_REQUESTS.remove(clan.getId());
 
-        SchedulerUtil.runAsync(plugin, () -> {
-            plugin.getClanRepository().saveClan(clan);
-            plugin.getClanRepository().saveClan(requestingClan);
-        });
+        plugin.getClanRepository().saveAsync(clan);
+        plugin.getClanRepository().saveAsync(requestingClan);
 
         msg.broadcast(clan.getMembers().keySet(), "clan.alliance.formed",
                 "{tag}", requestingClan.getTag());
@@ -177,10 +175,8 @@ public class AllianceCommand implements SubCommand {
         clan.markDirty();
         targetClan.markDirty();
 
-        SchedulerUtil.runAsync(plugin, () -> {
-            plugin.getClanRepository().saveClan(clan);
-            plugin.getClanRepository().saveClan(targetClan);
-        });
+        plugin.getClanRepository().saveAsync(clan);
+        plugin.getClanRepository().saveAsync(targetClan);
 
         msg.broadcast(clan.getMembers().keySet(), "clan.alliance.broken",
                 "{tag}", targetClan.getTag());
@@ -209,6 +205,11 @@ public class AllianceCommand implements SubCommand {
     @Override
     public ClanRole getMinimumRole() {
         return ClanRole.SUBLIDER;
+    }
+
+    @Override
+    public ConfigManager.Permission getPermission() {
+        return ConfigManager.Permission.MANAGE_ALLIANCE;
     }
 
     @Override

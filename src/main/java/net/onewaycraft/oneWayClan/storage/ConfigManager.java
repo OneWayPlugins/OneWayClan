@@ -67,6 +67,13 @@ public class ConfigManager {
         // Clan settings
         tagMinLength = config.getInt("clan.tag.min-length", 2);
         tagMaxLength = config.getInt("clan.tag.max-length", 5);
+        if (tagMaxLength > DatabaseManager.TAG_COLUMN_LENGTH) {
+            plugin.getLogger().warning("clan.tag.max-length (" + tagMaxLength + ") is above the database limit of "
+                    + DatabaseManager.TAG_COLUMN_LENGTH + ". Using " + DatabaseManager.TAG_COLUMN_LENGTH + ".");
+            tagMaxLength = DatabaseManager.TAG_COLUMN_LENGTH;
+        }
+        if (tagMinLength < 1) tagMinLength = 1;
+        if (tagMinLength > tagMaxLength) tagMinLength = tagMaxLength;
         blockedPatterns = config.getStringList("clan.tag.blocked-patterns");
         maxMembers = config.getInt("clan.max-members", 20);
         inviteExpirationSeconds = config.getInt("clan.invite-expiration-seconds", 300);

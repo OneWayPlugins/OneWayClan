@@ -32,7 +32,7 @@ command:
 help:
   header: "<st><gray>                                                          </gray></st>\n<gray>         <gradient:gold:yellow><bold>OneWayClan - Comandos</bold></gradient></gray>"
   criar: "<gold>/cla criar <tag></gold> <gray>- Cria um novo clan</gray>"
-  destruir: "<gold>/cla destruir</gold> <gray>- Desfaz o clan (lider)</gray>"
+  destruir: "<gold>/cla destruir confirmar</gold> <gray>- Desfaz o clan (lider)</gray>"
   convidar: "<gold>/cla convidar <jogador></gold> <gray>- Convida um jogador</gray>"
   aceitar: "<gold>/cla aceitar</gold> <gray>- Aceita um convite pendente</gray>"
   recusar: "<gold>/cla recusar</gold> <gray>- Recusa um convite pendente</gray>"
@@ -84,6 +84,7 @@ clan:
   # Desfazer
   disband:
     broadcast: "{prefix}<red>O clan <gold>{tag}</gold> foi desfeito pelo lider."
+    confirm: "{prefix}<yellow><bold>ATENCAO!</bold> Isso vai desfazer o clan <gold>{tag}</gold> para sempre. Para confirmar, digite <gold>/cla destruir confirmar</gold>."
 
   # Expulsar
   kick:
@@ -168,6 +169,8 @@ clan:
     world-not-found: "{prefix}<red>O mundo da base nao foi encontrado."
     teleport-cancelled: "{prefix}<red>Teleporte cancelado! Voce se moveu."
     already-teleporting: "{prefix}<red>Voce ja esta sendo teletransportado. Aguarde!"
+    invalid-location: "{prefix}<red>Nao da para colocar a bandeira aqui. Fique em um espaco livre, em cima de um bloco solido."
+    protected-location: "{prefix}<red>Voce nao pode colocar blocos aqui, entao a base nao pode ser definida neste local."
 
   # Chat
   chat:
@@ -182,6 +185,8 @@ clan:
     ally-added: "{prefix}<green>Clan <gold>{tag}</gold> adicionado ao chat de aliados."
     ally-removed: "{prefix}<yellow>Clan <gold>{tag}</gold> removido do chat de aliados."
     cc-usage: "{prefix}<red>Uso: <gold>/cc <mensagem></gold> - Envia uma mensagem no chat do clan."
+    muted: "{prefix}<red>Voce esta mutado e nao pode falar no chat do clan."
+    no-longer-in-clan: "{prefix}<red>Voce nao faz mais parte de um clan. O chat do clan foi desativado e sua mensagem nao foi enviada."
     spy-format: "<dark_gray>[SPY] <gray>[<gold>{tag}</gold>]</gray> <white>{player}</white>: <gray>{message}</gray></dark_gray>"
 
   # Alianca (comandos)
@@ -243,6 +248,7 @@ base:
   teleporting: "{prefix}<yellow>Teletransportando em <gold>{seconds}</gold> segundos... Nao se mova!"
   world-not-loaded: "{prefix}<red>O mundo da base nao esta carregado."
   cannot-break-own: "{prefix}<red>Voce nao pode quebrar a bandeira do seu proprio clan!"
+  break-banner-first: "{prefix}<red>Esse bloco segura a bandeira de uma base de clan. Quebre a bandeira primeiro."
 
 # ================================
 # Bandeira

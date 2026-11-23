@@ -103,6 +103,11 @@ public class InviteCommand implements SubCommand {
     }
 
     @Override
+    public ConfigManager.Permission getPermission() {
+        return ConfigManager.Permission.INVITE;
+    }
+
+    @Override
     public boolean requiresClan() {
         return true;
     }

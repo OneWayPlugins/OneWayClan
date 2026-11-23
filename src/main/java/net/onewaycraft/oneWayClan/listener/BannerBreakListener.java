@@ -7,19 +7,25 @@ import net.onewaycraft.oneWayClan.OneWayClan;
 import net.onewaycraft.oneWayClan.cache.ClanCache;
 import net.onewaycraft.oneWayClan.cache.PlayerIndex;
 import net.onewaycraft.oneWayClan.model.Clan;
+import net.onewaycraft.oneWayClan.model.ClanBase;
 import net.onewaycraft.oneWayClan.service.BaseService;
-import net.onewaycraft.oneWayClan.service.StatsService;
-import net.onewaycraft.oneWayClan.storage.MessageManager;
 import net.onewaycraft.oneWayClan.storage.ConfigManager;
+import net.onewaycraft.oneWayClan.storage.MessageManager;
+import net.onewaycraft.oneWayClan.util.BannerSerializer;
+import net.onewaycraft.oneWayClan.util.SchedulerUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.Sound;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockExplodeEvent;
+import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.BannerMeta;
 import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.List;
@@ -34,20 +40,24 @@ public class BannerBreakListener implements Listener {
         this.plugin = plugin;
     }
 
-    @EventHandler(priority = EventPriority.HIGHEST)
+    /**
+     * ignoreCancelled: if a protection plugin (spawn, WorldGuard, claims) already blocked
+     * the break, the banner stays in place and this must not count as a raid.
+     */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBlockBreak(BlockBreakEvent event) {
         Block block = event.getBlock();
+        BaseService baseService = plugin.getBaseService();
+        MessageManager messageManager = plugin.getMessageManager();
 
-        // Check if the broken block is a banner
-        if (!block.getType().name().endsWith("_BANNER")) {
+        if (!BannerSerializer.isBanner(block.getType())) {
+            // Breaking the block under a base banner would pop the banner without a raid
+            if (isBaseSupport(block)) {
+                event.setCancelled(true);
+                messageManager.send(event.getPlayer(), "base.break-banner-first");
+            }
             return;
         }
-
-        BaseService baseService = plugin.getBaseService();
-        PlayerIndex playerIndex = plugin.getPlayerIndex();
-        ClanCache clanCache = plugin.getClanCache();
-        StatsService statsService = plugin.getStatsService();
-        MessageManager messageManager = plugin.getMessageManager();
 
         // Check if any clan has a base at this banner location
         Optional<Clan> optVictimClan = baseService.hasBannerAt(block.getLocation());
@@ -66,80 +76,112 @@ public class BannerBreakListener implements Listener {
             return;
         }
 
-        // This is a raid!
+        // This is a raid: the base is gone. Clearing it also stops the same spot from
+        // being farmed (placing any banner there and breaking it again).
+        ClanBase raidedBase = victimClan.getBase();
+        synchronized (plugin.getClanLock()) {
+            if (victimClan.getBase() != raidedBase) {
+                return; // base was moved or already raided in the meantime
+            }
+            victimClan.setBase(null);
+            victimClan.markDirty();
+        }
+
+        PlayerIndex playerIndex = plugin.getPlayerIndex();
+        ClanCache clanCache = plugin.getClanCache();
+        Optional<Clan> optBreakerClan = playerIndex.getClanId(breakerUuid).flatMap(clanCache::get);
+
         // Prevent default drop and handle manually
         event.setDropItems(false);
+        block.getWorld().dropItemNaturally(block.getLocation(),
+                createRaidDrop(block, victimClan, optBreakerClan.map(Clan::getTag).orElse(breaker.getName())));
 
-        // Create a custom banner drop with name and lore
-        ItemStack bannerItem = new ItemStack(block.getType());
-        ItemMeta meta = bannerItem.getItemMeta();
-        if (meta != null) {
-            // Copy banner patterns from the block state if it's a Banner
-            if (block.getState() instanceof org.bukkit.block.Banner bannerState) {
-                if (meta instanceof org.bukkit.inventory.meta.BannerMeta bannerMeta) {
-                    bannerMeta.setPatterns(bannerState.getPatterns());
-                }
-            }
+        // Record the raid stat for the attacker clan and notify it
+        optBreakerClan.ifPresent(breakerClan -> {
+            plugin.getStatsService().recordRaid(breakerClan, victimClan);
+            plugin.getClanRepository().saveAsync(breakerClan);
+            messageManager.broadcast(breakerClan.getMembers().keySet(), "raid-success",
+                    "{clan}", victimClan.getTag());
+        });
 
-            // Set display name: "Bandeira do clã <TAG>"
-            meta.displayName(Component.text("Bandeira do cla " + victimClan.getTag())
-                    .color(NamedTextColor.GOLD)
-                    .decoration(TextDecoration.ITALIC, false));
-
-            // Build lore: "Raidado por: <clan tag or player name>"
-            String raiderName;
-            Optional<UUID> optBreakerClanId = playerIndex.getClanId(breakerUuid);
-            if (optBreakerClanId.isPresent()) {
-                Optional<Clan> optBreakerClan = clanCache.get(optBreakerClanId.get());
-                raiderName = optBreakerClan.map(Clan::getTag).orElse(breaker.getName());
-            } else {
-                raiderName = breaker.getName();
-            }
-
-            meta.lore(List.of(
-                    Component.text("Raidado por: " + raiderName)
-                            .color(NamedTextColor.RED)
-                            .decoration(TextDecoration.ITALIC, false)
-            ));
-
-            bannerItem.setItemMeta(meta);
-        }
-
-        // Drop the custom banner item at the block location
-        block.getWorld().dropItemNaturally(block.getLocation(), bannerItem);
-
-        // Get the breaker's clan (if they have one)
-        Optional<UUID> optBreakerClanId = playerIndex.getClanId(breakerUuid);
-        if (optBreakerClanId.isPresent()) {
-            Optional<Clan> optBreakerClan = clanCache.get(optBreakerClanId.get());
-            if (optBreakerClan.isPresent()) {
-                Clan breakerClan = optBreakerClan.get();
-
-                // Record the raid stat for the attacker clan
-                statsService.recordRaid(breakerClan, victimClan);
-
-                // Notify the breaker's clan
-                messageManager.broadcast(breakerClan.getMembers().keySet(), "raid-success",
-                        "{clan}", victimClan.getTag());
-            }
-        }
+        plugin.getClanRepository().saveAsync(victimClan);
 
         // Notify the victim clan about the raid
         messageManager.broadcast(victimClan.getMembers().keySet(), "base-raided",
                 "{player}", breaker.getName());
 
-        // Play raid sound to all online victim clan members
-        ConfigManager configManager = plugin.getConfigManager();
-        if (configManager.isRaidSoundEnabled()) {
-            Sound raidSound = configManager.getRaidSound();
-            float volume = configManager.getRaidSoundVolume();
-            float pitch = configManager.getRaidSoundPitch();
+        playRaidSound(victimClan);
+    }
 
-            for (UUID memberUuid : victimClan.getMembers().keySet()) {
-                Player member = Bukkit.getPlayer(memberUuid);
-                if (member != null && member.isOnline()) {
-                    member.playSound(member.getLocation(), raidSound, volume, pitch);
-                }
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onEntityExplode(EntityExplodeEvent event) {
+        protectBases(event.blockList());
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBlockExplode(BlockExplodeEvent event) {
+        protectBases(event.blockList());
+    }
+
+    /**
+     * Explosions don't fire BlockBreakEvent: keep base banners (and the blocks they stand on)
+     * out of the explosion so a base can only be raided by breaking the banner.
+     */
+    private void protectBases(List<Block> blocks) {
+        BaseService baseService = plugin.getBaseService();
+        blocks.removeIf(block ->
+                (BannerSerializer.isBanner(block.getType())
+                        && baseService.hasBannerAt(block.getLocation()).isPresent())
+                        || isBaseSupport(block));
+    }
+
+    private boolean isBaseSupport(Block block) {
+        return BannerSerializer.isBanner(block.getRelative(BlockFace.UP).getType())
+                && plugin.getBaseService().baseAbove(block).isPresent();
+    }
+
+    private ItemStack createRaidDrop(Block block, Clan victimClan, String raiderName) {
+        ItemStack bannerItem = new ItemStack(block.getType());
+        ItemMeta meta = bannerItem.getItemMeta();
+        if (meta == null) {
+            return bannerItem;
+        }
+
+        // Copy banner patterns from the block state
+        if (block.getState() instanceof org.bukkit.block.Banner bannerState
+                && meta instanceof BannerMeta bannerMeta) {
+            bannerMeta.setPatterns(bannerState.getPatterns());
+        }
+
+        meta.displayName(Component.text("Bandeira do cla " + victimClan.getTag())
+                .color(NamedTextColor.GOLD)
+                .decoration(TextDecoration.ITALIC, false));
+        meta.lore(List.of(
+                Component.text("Raidado por: " + raiderName)
+                        .color(NamedTextColor.RED)
+                        .decoration(TextDecoration.ITALIC, false)
+        ));
+
+        bannerItem.setItemMeta(meta);
+        return bannerItem;
+    }
+
+    private void playRaidSound(Clan victimClan) {
+        ConfigManager configManager = plugin.getConfigManager();
+        if (!configManager.isRaidSoundEnabled()) {
+            return;
+        }
+
+        Sound raidSound = configManager.getRaidSound();
+        float volume = configManager.getRaidSoundVolume();
+        float pitch = configManager.getRaidSoundPitch();
+
+        for (UUID memberUuid : victimClan.getMembers().keySet()) {
+            Player member = Bukkit.getPlayer(memberUuid);
+            if (member != null && member.isOnline()) {
+                // The member can be in another region: run on the member's own thread (Folia-safe)
+                SchedulerUtil.runAtEntity(plugin, member,
+                        () -> member.playSound(member.getLocation(), raidSound, volume, pitch));
             }
         }
     }

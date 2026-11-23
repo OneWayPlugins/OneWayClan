@@ -8,7 +8,6 @@ import net.onewaycraft.oneWayClan.model.ClanRole;
 import net.onewaycraft.oneWayClan.storage.ConfigManager;
 import net.onewaycraft.oneWayClan.storage.MessageManager;
 import net.onewaycraft.oneWayClan.util.ClanValidator;
-import net.onewaycraft.oneWayClan.util.SchedulerUtil;
 import org.bukkit.entity.Player;
 
 import java.util.Collections;
@@ -76,7 +75,7 @@ public class CreateCommand implements SubCommand {
         plugin.getPlayerIndex().set(playerUuid, clanId);
 
         // Save async
-        SchedulerUtil.runAsync(plugin, () -> plugin.getClanRepository().saveClan(clan));
+        plugin.getClanRepository().saveAsync(clan);
 
         msg.send(player, "clan.create.success", "{tag}", tag);
     }

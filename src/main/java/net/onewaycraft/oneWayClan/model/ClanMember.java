@@ -5,7 +5,7 @@ import java.util.UUID;
 public class ClanMember {
 
     private final UUID uuid;
-    private ClanRole role;
+    private volatile ClanRole role;
     private final long joinedAt;
 
     public ClanMember(UUID uuid, ClanRole role, long joinedAt) {

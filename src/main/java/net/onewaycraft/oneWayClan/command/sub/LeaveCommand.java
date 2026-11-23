@@ -6,7 +6,6 @@ import net.onewaycraft.oneWayClan.model.Clan;
 import net.onewaycraft.oneWayClan.model.ClanMember;
 import net.onewaycraft.oneWayClan.model.ClanRole;
 import net.onewaycraft.oneWayClan.storage.MessageManager;
-import net.onewaycraft.oneWayClan.util.SchedulerUtil;
 import org.bukkit.entity.Player;
 
 import java.util.Collections;
@@ -45,9 +44,10 @@ public class LeaveCommand implements SubCommand {
         // Remove player
         clan.removeMember(playerUuid);
         plugin.getPlayerIndex().remove(playerUuid);
+        plugin.clearPlayerState(playerUuid);
         clan.markDirty();
 
-        SchedulerUtil.runAsync(plugin, () -> plugin.getClanRepository().saveClan(clan));
+        plugin.getClanRepository().saveAsync(clan);
 
         msg.send(player, "clan.leave.success", "{tag}", clan.getTag());
         msg.broadcast(clan.getMembers().keySet(), "clan.leave.broadcast",

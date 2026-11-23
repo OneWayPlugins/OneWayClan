@@ -7,7 +7,6 @@ import net.onewaycraft.oneWayClan.model.ClanRole;
 import net.onewaycraft.oneWayClan.storage.ClanRepository;
 import net.onewaycraft.oneWayClan.storage.MessageManager;
 import net.onewaycraft.oneWayClan.util.PermissionUtil;
-import net.onewaycraft.oneWayClan.util.SchedulerUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -227,6 +226,6 @@ public class AllianceService {
 
     private void saveAsync(Clan clan) {
         clan.markDirty();
-        SchedulerUtil.runAsync(plugin, () -> clanRepository.saveClan(clan));
+        clanRepository.saveAsync(clan);
     }
 }

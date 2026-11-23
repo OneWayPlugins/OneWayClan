@@ -4,7 +4,6 @@ import net.onewaycraft.oneWayClan.cache.ClanCache;
 import net.onewaycraft.oneWayClan.cache.PlayerIndex;
 import net.onewaycraft.oneWayClan.model.Clan;
 import net.onewaycraft.oneWayClan.storage.ClanRepository;
-import net.onewaycraft.oneWayClan.util.SchedulerUtil;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.Optional;

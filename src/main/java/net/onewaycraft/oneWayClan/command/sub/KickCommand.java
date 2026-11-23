@@ -5,9 +5,9 @@ import net.onewaycraft.oneWayClan.command.SubCommand;
 import net.onewaycraft.oneWayClan.model.Clan;
 import net.onewaycraft.oneWayClan.model.ClanMember;
 import net.onewaycraft.oneWayClan.model.ClanRole;
+import net.onewaycraft.oneWayClan.storage.ConfigManager;
 import net.onewaycraft.oneWayClan.storage.MessageManager;
 import net.onewaycraft.oneWayClan.util.PermissionUtil;
-import net.onewaycraft.oneWayClan.util.SchedulerUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
@@ -83,9 +83,10 @@ public class KickCommand implements SubCommand {
         // Remove the target
         clan.removeMember(targetUuid);
         plugin.getPlayerIndex().remove(targetUuid);
+        plugin.clearPlayerState(targetUuid);
         clan.markDirty();
 
-        SchedulerUtil.runAsync(plugin, () -> plugin.getClanRepository().saveClan(clan));
+        plugin.getClanRepository().saveAsync(clan);
 
         msg.send(player, "clan.kick.success", "{player}", targetName);
         msg.broadcast(clan.getMembers().keySet(), "clan.kick.broadcast",
@@ -109,6 +110,11 @@ public class KickCommand implements SubCommand {
     @Override
     public ClanRole getMinimumRole() {
         return ClanRole.MEMBRO;
+    }
+
+    @Override
+    public ConfigManager.Permission getPermission() {
+        return ConfigManager.Permission.KICK;
     }
 
     @Override

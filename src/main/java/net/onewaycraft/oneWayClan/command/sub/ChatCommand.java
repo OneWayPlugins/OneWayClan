@@ -8,7 +8,6 @@ import net.onewaycraft.oneWayClan.model.ClanMember;
 import net.onewaycraft.oneWayClan.model.ClanRole;
 import net.onewaycraft.oneWayClan.storage.MessageManager;
 import net.onewaycraft.oneWayClan.util.PermissionUtil;
-import net.onewaycraft.oneWayClan.util.SchedulerUtil;
 import org.bukkit.entity.Player;
 
 import java.util.ArrayList;
@@ -113,7 +112,7 @@ public class ChatCommand implements SubCommand {
         clan.getChatAllies().add(allyClan.getId());
         clan.markDirty();
 
-        SchedulerUtil.runAsync(plugin, () -> plugin.getClanRepository().saveClan(clan));
+        plugin.getClanRepository().saveAsync(clan);
 
         msg.send(player, "clan.chat.ally-added", "{tag}", allyTag);
     }
@@ -150,7 +149,7 @@ public class ChatCommand implements SubCommand {
         clan.getChatAllies().remove(allyClan.getId());
         clan.markDirty();
 
-        SchedulerUtil.runAsync(plugin, () -> plugin.getClanRepository().saveClan(clan));
+        plugin.getClanRepository().saveAsync(clan);
 
         msg.send(player, "clan.chat.ally-removed", "{tag}", allyTag);
     }

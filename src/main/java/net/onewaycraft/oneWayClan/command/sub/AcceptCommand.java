@@ -7,7 +7,6 @@ import net.onewaycraft.oneWayClan.model.ClanInvite;
 import net.onewaycraft.oneWayClan.model.ClanMember;
 import net.onewaycraft.oneWayClan.model.ClanRole;
 import net.onewaycraft.oneWayClan.storage.MessageManager;
-import net.onewaycraft.oneWayClan.util.SchedulerUtil;
 import org.bukkit.entity.Player;
 
 import java.util.Collections;
@@ -70,7 +69,7 @@ public class AcceptCommand implements SubCommand {
         plugin.getInviteCache().removeInvite(playerUuid);
 
         // Save async
-        SchedulerUtil.runAsync(plugin, () -> plugin.getClanRepository().saveClan(clan));
+        plugin.getClanRepository().saveAsync(clan);
 
         msg.send(player, "clan.invite.accepted", "{tag}", clan.getTag());
         msg.broadcast(clan.getMembers().keySet(), "clan.invite.member-joined",

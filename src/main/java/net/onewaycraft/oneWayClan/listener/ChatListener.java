@@ -3,6 +3,8 @@ package net.onewaycraft.oneWayClan.listener;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
+import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import net.onewaycraft.oneWayClan.OneWayClan;
 import net.onewaycraft.oneWayClan.cache.ClanCache;
@@ -24,6 +26,11 @@ import java.util.Set;
 import java.util.UUID;
 
 public class ChatListener implements Listener {
+
+    private static final String DEFAULT_CHAT_FORMAT =
+            "<gray>[<gold>{tag}</gold>]</gray> <white>{player}</white>: <gray>{message}</gray>";
+    private static final String DEFAULT_SPY_FORMAT =
+            "<dark_gray>[SPY] <gray>[<gold>{tag}</gold>]</gray> <white>{player}</white>: <gray>{message}</gray></dark_gray>";
 
     private final OneWayClan plugin;
 
@@ -55,22 +62,9 @@ public class ChatListener implements Listener {
             return;
         }
 
-        PlayerIndex playerIndex = plugin.getPlayerIndex();
-        ClanCache clanCache = plugin.getClanCache();
         MessageManager messageManager = plugin.getMessageManager();
-
-        // Get the player's clan
-        Optional<UUID> optClanId = playerIndex.getClanId(playerUuid);
-        if (optClanId.isEmpty()) {
-            return;
-        }
-
-        Optional<Clan> optClan = clanCache.get(optClanId.get());
-        if (optClan.isEmpty()) {
-            return;
-        }
-
-        Clan clan = optClan.get();
+        Optional<Clan> optClan = plugin.getPlayerIndex().getClanId(playerUuid)
+                .flatMap(plugin.getClanCache()::get);
 
         // Remove all viewers so nobody receives the original message through the normal pipeline.
         // We do NOT cancel the event — cancelling can cause issues with chat plugins like NChat
@@ -78,11 +72,20 @@ public class ChatListener implements Listener {
         // By clearing viewers, the event technically fires but delivers to nobody.
         event.viewers().clear();
 
+        if (optClan.isEmpty()) {
+            // Toggle left over from a clan the player no longer belongs to: the player
+            // believes this message is private, so drop it instead of making it public.
+            ChatCommand.removeToggle(playerUuid);
+            ChatControlHook.clearWriteChannelSnapshot(playerUuid);
+            messageManager.send(player, "clan.chat.no-longer-in-clan");
+            return;
+        }
+
         // Serialize the original message to plain text
         String plainMessage = PlainTextComponentSerializer.plainText().serialize(event.message());
 
         // Deliver the message
-        deliverClanMessage(plugin, clan, player, plainMessage, messageManager);
+        deliverClanMessage(plugin, optClan.get(), player, plainMessage, messageManager);
     }
 
     /**
@@ -117,8 +120,15 @@ public class ChatListener implements Listener {
      */
     private static void deliverClanMessage(OneWayClan plugin, Clan clan, Player sender,
                                             String plainMessage, MessageManager messageManager) {
+        // ChatControl mute / rules / anti-spam (no-op when ChatControl isn't installed)
+        String message = ChatControlHook.moderateClanMessage(plugin, sender, plainMessage);
+        if (message == null) {
+            return;
+        }
+
         ClanCache clanCache = plugin.getClanCache();
-        Component formatted = buildChatComponent(clan, sender, plainMessage, messageManager);
+        Component formatted = buildComponent(messageManager.getRaw("chat-format"), DEFAULT_CHAT_FORMAT,
+                clan, sender, message, messageManager);
 
         // Track recipients to avoid duplicate messages to spies
         Set<UUID> recipients = new HashSet<>();
@@ -152,7 +162,8 @@ public class ChatListener implements Listener {
         ConfigManager config = plugin.getConfigManager();
         String spyPermission = config.getClanChatSpyPermission();
         if (spyPermission != null && !spyPermission.isEmpty()) {
-            Component spyFormatted = buildSpyComponent(clan, sender, plainMessage, messageManager);
+            Component spyFormatted = buildComponent(messageManager.getRaw("clan.chat.spy-format"),
+                    DEFAULT_SPY_FORMAT, clan, sender, message, messageManager);
             for (Player online : Bukkit.getOnlinePlayers()) {
                 if (recipients.contains(online.getUniqueId())) continue;
                 if (online.hasPermission(spyPermission)) {
@@ -163,53 +174,35 @@ public class ChatListener implements Listener {
 
         // Log to console
         if (config.isClanChatLogToConsole()) {
-            plugin.getLogger().info("[ClanChat] [" + clan.getTag() + "] " + sender.getName() + ": " + plainMessage);
+            plugin.getLogger().info("[ClanChat] [" + clan.getTag() + "] " + sender.getName() + ": " + message);
         }
     }
 
     /**
-     * Builds the spy-formatted component with a distinct [SPY] prefix.
+     * Builds a chat line from a lang.yml format. The player's text, name and the clan tag are
+     * inserted as unparsed placeholders: MiniMessage tags typed by the player (click, hover,
+     * colors...) show up as literal text instead of being interpreted.
      */
-    private static Component buildSpyComponent(Clan clan, Player player, String plainMessage,
-                                                MessageManager messageManager) {
-        String spyFormat = messageManager.getRaw("clan.chat.spy-format");
-        if (spyFormat == null) {
-            spyFormat = "<dark_gray>[SPY] <gray>[<gold>{tag}</gold>]</gray> <white>{player}</white>: <gray>{message}</gray></dark_gray>";
+    private static Component buildComponent(String format, String defaultFormat, Clan clan, Player player,
+                                            String message, MessageManager messageManager) {
+        if (format == null) {
+            format = defaultFormat;
         }
 
+        // {prefix} comes from lang.yml (trusted), so it is inlined as MiniMessage
         String prefix = messageManager.getRaw("prefix");
-        if (prefix != null) {
-            spyFormat = spyFormat.replace("{prefix}", prefix);
-        }
+        format = format.replace("{prefix}", prefix != null ? prefix : "");
 
-        spyFormat = spyFormat.replace("{tag}", clan.getTag());
-        spyFormat = spyFormat.replace("{clan}", clan.getTag());
-        spyFormat = spyFormat.replace("{player}", player.getName());
-        spyFormat = spyFormat.replace("{message}", plainMessage);
+        // User-controlled values become placeholder tags resolved as plain text
+        format = format.replace("{tag}", "<clan_tag>")
+                .replace("{clan}", "<clan_tag>")
+                .replace("{player}", "<clan_player>")
+                .replace("{message}", "<clan_message>");
 
-        return MiniMessage.miniMessage().deserialize(spyFormat);
-    }
-
-    /**
-     * Builds a formatted chat component using the chat-format from lang.yml.
-     */
-    private static Component buildChatComponent(Clan clan, Player player, String plainMessage,
-                                                 MessageManager messageManager) {
-        String chatFormat = messageManager.getRaw("chat-format");
-        if (chatFormat == null) {
-            chatFormat = "<gray>[<gold>{tag}</gold>]</gray> <white>{player}</white>: <gray>{message}</gray>";
-        }
-        // Resolve {prefix} if present
-        String prefix = messageManager.getRaw("prefix");
-        if (prefix != null) {
-            chatFormat = chatFormat.replace("{prefix}", prefix);
-        }
-        // Replace all supported placeholders
-        chatFormat = chatFormat.replace("{tag}", clan.getTag());
-        chatFormat = chatFormat.replace("{clan}", clan.getTag());
-        chatFormat = chatFormat.replace("{player}", player.getName());
-        chatFormat = chatFormat.replace("{message}", plainMessage);
-
-        return MiniMessage.miniMessage().deserialize(chatFormat);
+        return MiniMessage.miniMessage().deserialize(format, TagResolver.resolver(
+                Placeholder.unparsed("clan_tag", clan.getTag()),
+                Placeholder.unparsed("clan_player", player.getName()),
+                Placeholder.unparsed("clan_message", message)
+        ));
     }
 }
